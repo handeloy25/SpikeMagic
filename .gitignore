@@ -1,0 +1,25 @@
+# media and outputs: never commit
+samples/*
+!samples/.gitkeep
+fonts/*
+!fonts/.gitkeep
+out/
+*.mp4
+*.mov
+*.wav
+*.ass
+transcript.json
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# node
+node_modules/
+dist/
+
+# env
+.env
+.DS_Store

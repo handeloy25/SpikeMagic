@@ -1,0 +1,21 @@
+# SpikeMagic
+Internal AI video captioning tool for SpikeUp Creative (Submagic alternative).
+ClickUp parent task: "SpikeMagic – AI Video Captioning Tool (Submagic Alternative)".
+
+## Stack
+- spike.py: command-line prototype (transcribe -> ASS captions -> FFmpeg burn-in). The backend grows from it.
+- backend/ (later): Python 3.12, FastAPI, faster-whisper (word_timestamps=True, vad_filter=True), FFmpeg + libass
+- frontend/ (later): React + TypeScript (Vite)
+- Captions are rendered as ASS subtitles and burned in with FFmpeg. The editor preview must use the same
+  ASS (JASSUB) so the preview matches the export.
+
+## Rules
+- Build in small steps; each step must work end-to-end on a real video in samples/ before moving on.
+- Never commit videos, models or outputs: samples/ and out/ are gitignored.
+- Transcript format: JSON list of {word, start, end, probability}.
+- Caption styles are JSON templates (backend/app/templates/ once the backend exists).
+- MVP scope only. Do not add accounts, batch processing, B-roll, silence removal or integrations.
+
+## Commands
+- Prototype: python spike.py samples/clip.mov out/clip.mp4
+- Re-render after editing the transcript: python spike.py samples/clip.mov out/clip.mp4 --transcript out/clip.json

@@ -1,0 +1,2 @@
+faster-whisper>=1.1
+av<19  # av 19 dropped metadata_errors, which faster-whisper 1.2.1 passes to av.open()
