@@ -96,11 +96,20 @@ def build_ass(chunks, w, h, st):
     return "\n".join(lines) + "\n"
 
 
-def render(src, ass_path, fonts_dir, dst):
+def output_size(w, h, min_side):
+    """Upscale tiny videos so the short side is at least min_side; captions are drawn at this size."""
+    k = max(1.0, min_side / min(w, h))
+    even = lambda x: int(round(x * k / 2)) * 2  # libx264 + yuv420p need even dimensions
+    return (w, h) if k == 1.0 else (even(w), even(h))
+
+
+def render(src, ass_path, fonts_dir, dst, size=None):
     os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
     # FFmpeg filter paths: forward slashes, and escape the Windows drive colon
     esc = lambda p: os.path.abspath(p).replace("\\", "/").replace(":", "\\:")
     vf = f"ass='{esc(ass_path)}'" + (f":fontsdir='{esc(fonts_dir)}'" if os.path.isdir(fonts_dir) else "")
+    if size:  # scale before drawing captions so the text is rendered sharp at the new size
+        vf = f"scale={size[0]}:{size[1]}:flags=lanczos,setsar=1," + vf
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-stats", "-i", src, "-vf", vf,
                     "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
                     "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", dst], check=True)
@@ -113,6 +122,8 @@ def main():
     ap.add_argument("--model", default="small", help="tiny, base, small, medium, large-v3")
     ap.add_argument("--device", default="cpu", help="cpu or cuda")
     ap.add_argument("--fonts", default="fonts")
+    ap.add_argument("--min-size", type=int, default=720,
+                    help="upscale videos whose short side is below this (0 disables)")
     ap.add_argument("--transcript", help="use this transcript JSON instead of transcribing")
     a = ap.parse_args()
 
@@ -125,11 +136,14 @@ def main():
         json.dump(words, open(base + ".json", "w", encoding="utf-8"), indent=1, ensure_ascii=False)
         print(f"transcript saved to {base}.json (edit it, then re-render with --transcript)")
 
-    w, h = video_size(a.input)
+    src_w, src_h = video_size(a.input)
+    w, h = output_size(src_w, src_h, a.min_size)
+    if (w, h) != (src_w, src_h):
+        print(f"upscaling {src_w}x{src_h} -> {w}x{h} so captions stay readable")
     ass_path = base + ".ass"
     chunks = chunk_words([SimpleNamespace(**x) for x in words], STYLE["words_per_line"])
     open(ass_path, "w", encoding="utf-8").write(build_ass(chunks, w, h, STYLE))
-    render(a.input, ass_path, a.fonts, a.output)
+    render(a.input, ass_path, a.fonts, a.output, size=(w, h) if (w, h) != (src_w, src_h) else None)
     print(f"done: {a.output}")
 
 
