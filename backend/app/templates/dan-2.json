@@ -1,0 +1,17 @@
+{
+  "name": "DAN 2",
+  "font": "DejaVu Sans Condensed",
+  "size": 0.0516,
+  "color": "#000000",
+  "highlight": "#000000",
+  "outline_color": "#000000",
+  "outline_width": 0.007,
+  "words_per_line": 3,
+  "margin_bottom": 0.2188,
+  "margin_x": 0.0833,
+  "uppercase": true,
+  "bold": true,
+  "italic": false,
+  "shadow": 0.0,
+  "box_color": "#FFED00"
+}

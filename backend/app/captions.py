@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
 MODELS = ("tiny", "base", "small", "medium", "large-v3")
-STYLE_KEYS = {  # every caption template must define exactly these
+STYLE_KEYS = {  # every caption template must define these
     "name": str,
     "font": str,             # font family name of a .ttf in fonts/
     "size": (int, float),    # font size as a fraction of video height
@@ -18,10 +18,18 @@ STYLE_KEYS = {  # every caption template must define exactly these
     "margin_x": (int, float),       # left/right margin as a fraction of video width
     "uppercase": bool,
 }
+OPTIONAL_KEYS = {  # may be left out; these defaults keep older templates looking the same
+    "bold": (bool, True),
+    "italic": (bool, False),
+    "shadow": ((int, float), 0),     # drop-shadow distance as a fraction of video height
+    "box_color": (str, None),        # "#RRGGBB" solid box behind the text; outline_width becomes its padding
+}
+COLOR_KEYS = ("color", "highlight", "outline_color", "box_color")
 
 
 def template_names():
-    return sorted(f[:-5] for f in os.listdir(TEMPLATES) if f.endswith(".json"))
+    names = sorted(f[:-5] for f in os.listdir(TEMPLATES) if f.endswith(".json"))
+    return sorted(names, key=lambda n: n != "default")  # default first, then alphabetical
 
 
 def load_style(name_or_path):
@@ -31,16 +39,18 @@ def load_style(name_or_path):
     if not os.path.isfile(path):
         raise ValueError(f"style not found: {path} (available: {', '.join(template_names())})")
     st = json.load(open(path, encoding="utf-8"))
-    missing, unknown = STYLE_KEYS.keys() - st.keys(), st.keys() - STYLE_KEYS.keys()
+    types = dict(STYLE_KEYS, **{k: t for k, (t, _) in OPTIONAL_KEYS.items()})
+    missing, unknown = STYLE_KEYS.keys() - st.keys(), st.keys() - types.keys()
+    st = {k: v for k, v in st.items() if not (k in OPTIONAL_KEYS and v is None)}  # null = use the default
     # JSON true/false are Python bools, which also count as ints, so reject them for number fields
-    bad = [k for k, t in STYLE_KEYS.items()
+    bad = [k for k, t in types.items()
            if k in st and (not isinstance(st[k], t) or isinstance(st[k], bool) and t is not bool)]
-    bad += [k for k in ("color", "highlight", "outline_color")
+    bad += [k for k in COLOR_KEYS
             if isinstance(st.get(k), str) and not re.fullmatch(r"#[0-9A-Fa-f]{6}", st[k])]
     if missing or unknown or bad:
         raise ValueError(f"invalid style {path}: missing={sorted(missing)} unknown={sorted(unknown)} "
                          f"wrong type/format={sorted(set(bad))}")
-    return st
+    return dict({k: d for k, (_, d) in OPTIONAL_KEYS.items()}, **st)
 
 
 def ass_color(hex_rgb):
@@ -123,6 +133,10 @@ def build_ass(chunks, w, h, st):
     fs, ol = int(h * st["size"]), max(1, int(h * st["outline_width"]))
     mx = int(w * st["margin_x"])  # side margins; long lines wrap inside them
     base, hl = ass_color(st["color"]), ass_color(st["highlight"])
+    boxed = st["box_color"] is not None
+    border = ass_color(st["box_color"] if boxed else st["outline_color"])  # BorderStyle 3 fills the box with it
+    bold, italic = -1 if st["bold"] else 0, -1 if st["italic"] else 0
+    shadow = f"{round(h * st['shadow'], 1):g}"
     lines = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}",
         "WrapStyle: 0", "ScaledBorderAndShadow: yes", "",
@@ -130,8 +144,9 @@ def build_ass(chunks, w, h, st):
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
         "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        f"Style: Cap,{st['font']},{fs},{base},{base},{ass_color(st['outline_color'])},&H80000000,"
-        f"-1,0,0,0,100,100,0,0,1,{ol},0,2,{mx},{mx},{int(h * st['margin_bottom'])},1",
+        f"Style: Cap,{st['font']},{fs},{base},{base},{border},&H80000000,"
+        f"{bold},{italic},0,0,100,100,0,0,{3 if boxed else 1},{ol},{shadow},2,{mx},{mx},"
+        f"{int(h * st['margin_bottom'])},1",
         "", "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]

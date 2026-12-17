@@ -1,0 +1,16 @@
+{
+  "name": "HORMOZI 3",
+  "font": "DejaVu Sans Condensed",
+  "size": 0.0547,
+  "color": "#FFFFFF",
+  "highlight": "#FFFFFF",
+  "outline_color": "#007C83",
+  "outline_width": 0.0039,
+  "words_per_line": 3,
+  "margin_bottom": 0.2188,
+  "margin_x": 0.0833,
+  "uppercase": true,
+  "bold": true,
+  "italic": false,
+  "shadow": 0.0031
+}

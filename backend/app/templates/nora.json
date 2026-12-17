@@ -1,0 +1,16 @@
+{
+  "name": "Nora",
+  "font": "DejaVu Serif",
+  "size": 0.05,
+  "color": "#E8E8E8",
+  "highlight": "#E8E8E8",
+  "outline_color": "#000000",
+  "outline_width": 0.0008,
+  "words_per_line": 3,
+  "margin_bottom": 0.2188,
+  "margin_x": 0.0833,
+  "uppercase": false,
+  "bold": false,
+  "italic": true,
+  "shadow": 0.0
+}

@@ -23,3 +23,4 @@ ClickUp parent task: "SpikeMagic – AI Video Captioning Tool (Submagic Alternat
 - Prototype: python spike.py samples/clip.mov out/clip.mp4
 - Re-render after editing the transcript: python spike.py samples/clip.mov out/clip.mp4 --transcript out/clip.json
 - Backend API: python -m uvicorn backend.app.main:app --port 8000 (docs at http://localhost:8000/docs)
+- Fonts for the templates: python scripts/get_fonts.py (fonts/ is gitignored)

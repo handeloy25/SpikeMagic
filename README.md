@@ -6,7 +6,8 @@ AI video captioning prototype for the SpikeUp Creative team.
 1. Install Python 3.12+, FFmpeg and Git.
 2. `python -m venv .venv`, then activate it (Mac: `source .venv/bin/activate`, Windows: `.venv\Scripts\activate`).
 3. `pip install -r requirements.txt`
-4. Put a few creator clips in `samples/` and the caption font (.ttf, e.g. Montserrat ExtraBold) in `fonts/`.
+4. Put a few creator clips in `samples/` and Montserrat ExtraBold (.ttf, used by the default style) in `fonts/`.
+5. `python scripts/get_fonts.py` downloads the free DejaVu and Liberation fonts the other styles use into `fonts/`.
 
 ## Run
     python spike.py samples/clip.mov out/clip.mp4
@@ -45,3 +46,15 @@ or pass a path to your own file: `--style my_style.json`. Every template needs a
 | `margin_bottom` | Distance from the bottom as a fraction of video height |
 | `margin_x` | Left/right margin as a fraction of video width |
 | `uppercase` | `true` to show captions in capitals |
+
+Optional keys (defaults in brackets):
+
+| Key | Meaning |
+| --- | --- |
+| `bold` | Bold text [`true`] |
+| `italic` | Italic text [`false`] |
+| `shadow` | Drop-shadow distance as a fraction of video height [`0`] |
+| `box_color` | `#RRGGBB` solid box behind the text; `outline_width` becomes the box padding [none] |
+
+Every font a template names must be in `fonts/` (the folder itself, not a subfolder); otherwise the export falls
+back to a system font and stops matching the browser preview.
