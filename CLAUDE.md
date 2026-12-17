@@ -13,7 +13,7 @@ ClickUp parent task: "SpikeMagic – AI Video Captioning Tool (Submagic Alternat
 - Build in small steps; each step must work end-to-end on a real video in samples/ before moving on.
 - Never commit videos, models or outputs: samples/ and out/ are gitignored.
 - Transcript format: JSON list of {word, start, end, probability}.
-- Caption styles are JSON templates (backend/app/templates/ once the backend exists).
+- Caption styles are JSON templates: templates/ for now, moving to backend/app/templates/ once the backend exists.
 - MVP scope only. Do not add accounts, batch processing, B-roll, silence removal or integrations.
 
 ## Commands

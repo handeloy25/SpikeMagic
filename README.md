@@ -13,3 +13,19 @@ AI video captioning prototype for the SpikeUp Creative team.
 
 The first run downloads the Whisper model (about 500 MB for `small`).
 Edit `out/clip.json` to fix words, then re-render with `--transcript out/clip.json`.
+
+## Caption styles
+Caption styles are JSON templates in `templates/`. Pick one with `--style <name>` (default: `default`),
+or pass a path to your own file: `--style my_style.json`. Every template needs all of these keys:
+
+| Key | Meaning |
+| --- | --- |
+| `name` | Display name |
+| `font` | Font family name of a .ttf in `fonts/` |
+| `size` | Font size as a fraction of video height (0.065 = 6.5%) |
+| `color`, `highlight`, `outline_color` | `#RRGGBB` colors; `highlight` marks the word being spoken |
+| `outline_width` | Outline width as a fraction of video height |
+| `words_per_line` | Maximum words shown at once |
+| `margin_bottom` | Distance from the bottom as a fraction of video height |
+| `margin_x` | Left/right margin as a fraction of video width |
+| `uppercase` | `true` to show captions in capitals |

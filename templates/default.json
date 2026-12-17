@@ -1,0 +1,13 @@
+{
+  "name": "Default",
+  "font": "Montserrat ExtraBold",
+  "size": 0.065,
+  "color": "#FFFFFF",
+  "highlight": "#FFE500",
+  "outline_color": "#000000",
+  "outline_width": 0.006,
+  "words_per_line": 3,
+  "margin_bottom": 0.22,
+  "margin_x": 0.06,
+  "uppercase": true
+}

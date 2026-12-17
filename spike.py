@@ -4,23 +4,51 @@ Usage:
   python spike.py samples/clip.mov out/clip.mp4                  # transcribe + render
   python spike.py samples/clip.mov out/clip.mp4 --model medium   # bigger model, more accurate
   python spike.py samples/clip.mov out/clip.mp4 --language en    # skip language auto-detection
+  python spike.py samples/clip.mov out/clip.mp4 --style default  # caption template from templates/
   python spike.py samples/clip.mov out/clip.mp4 --transcript out/clip.json  # re-render from an edited transcript
 """
-import argparse, json, os, subprocess
+import argparse, json, os, re, subprocess
 from types import SimpleNamespace
 
-STYLE = dict(
-    font="Montserrat ExtraBold",  # must match the font family name of a .ttf in fonts/
-    size=0.065,                   # font size as a fraction of video height
-    base="&H00FFFFFF",            # ASS colors are &HAABBGGRR: white
-    highlight="&H0000E5FF",       # yellow-orange for the active word
-    outline="&H00000000",         # black outline
-    outline_w=0.006,              # outline width as a fraction of video height
-    words_per_line=3,
-    margin_v=0.22,                # distance from bottom as a fraction of video height
-    margin_x=0.06,                # left/right margin as a fraction of video width
-    uppercase=True,
-)
+TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
+STYLE_KEYS = {  # every caption template must define exactly these
+    "name": str,
+    "font": str,             # font family name of a .ttf in fonts/
+    "size": (int, float),    # font size as a fraction of video height
+    "color": str,            # "#RRGGBB" text color
+    "highlight": str,        # "#RRGGBB" color of the word being spoken
+    "outline_color": str,    # "#RRGGBB"
+    "outline_width": (int, float),  # fraction of video height
+    "words_per_line": int,
+    "margin_bottom": (int, float),  # distance from bottom as a fraction of video height
+    "margin_x": (int, float),       # left/right margin as a fraction of video width
+    "uppercase": bool,
+}
+
+
+def load_style(name_or_path):
+    """Load a caption template: a name from templates/ (e.g. "default") or a path to a .json file."""
+    path = name_or_path if name_or_path.endswith(".json") else os.path.join(TEMPLATES, name_or_path + ".json")
+    if not os.path.isfile(path):
+        names = sorted(f[:-5] for f in os.listdir(TEMPLATES) if f.endswith(".json"))
+        raise SystemExit(f"style not found: {path} (available: {', '.join(names)})")
+    st = json.load(open(path, encoding="utf-8"))
+    missing, unknown = STYLE_KEYS.keys() - st.keys(), st.keys() - STYLE_KEYS.keys()
+    # JSON true/false are Python bools, which also count as ints, so reject them for number fields
+    bad = [k for k, t in STYLE_KEYS.items()
+           if k in st and (not isinstance(st[k], t) or isinstance(st[k], bool) and t is not bool)]
+    bad += [k for k in ("color", "highlight", "outline_color")
+            if isinstance(st.get(k), str) and not re.fullmatch(r"#[0-9A-Fa-f]{6}", st[k])]
+    if missing or unknown or bad:
+        raise SystemExit(f"invalid style {path}: missing={sorted(missing)} unknown={sorted(unknown)} "
+                         f"wrong type/format={sorted(set(bad))}")
+    return st
+
+
+def ass_color(hex_rgb):
+    """Convert "#RRGGBB" to ASS "&H00BBGGRR" (ASS stores colors as alpha, blue, green, red)."""
+    r, g, b = hex_rgb[1:3], hex_rgb[3:5], hex_rgb[5:7]
+    return f"&H00{b}{g}{r}".upper()
 
 
 def ass_time(t):
@@ -78,8 +106,9 @@ def chunk_words(words, n):
 
 
 def build_ass(chunks, w, h, st):
-    fs, ol = int(h * st["size"]), max(1, int(h * st["outline_w"]))
+    fs, ol = int(h * st["size"]), max(1, int(h * st["outline_width"]))
     mx = int(w * st["margin_x"])  # side margins; long lines wrap inside them
+    base, hl = ass_color(st["color"]), ass_color(st["highlight"])
     lines = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}",
         "WrapStyle: 0", "ScaledBorderAndShadow: yes", "",
@@ -87,8 +116,8 @@ def build_ass(chunks, w, h, st):
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
         "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        f"Style: Cap,{st['font']},{fs},{st['base']},{st['base']},{st['outline']},&H80000000,"
-        f"-1,0,0,0,100,100,0,0,1,{ol},0,2,{mx},{mx},{int(h * st['margin_v'])},1",
+        f"Style: Cap,{st['font']},{fs},{base},{base},{ass_color(st['outline_color'])},&H80000000,"
+        f"-1,0,0,0,100,100,0,0,1,{ol},0,2,{mx},{mx},{int(h * st['margin_bottom'])},1",
         "", "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
@@ -105,7 +134,7 @@ def build_ass(chunks, w, h, st):
             else:
                 end = wd.end
             text = " ".join(
-                f"{{\\c{st['highlight']}}}{t}{{\\c{st['base']}}}" if j == i else t
+                f"{{\\c{hl}}}{t}{{\\c{base}}}" if j == i else t
                 for j, t in enumerate(toks))
             lines.append(f"Dialogue: 0,{ass_time(wd.start)},{ass_time(max(end, wd.start + 0.05))},"
                          f"Cap,,0,0,0,,{text}")
@@ -138,11 +167,14 @@ def main():
     ap.add_argument("--model", default="small", help="tiny, base, small, medium, large-v3")
     ap.add_argument("--device", default="cpu", help="cpu or cuda")
     ap.add_argument("--language", help="spoken language code, e.g. en (default: auto-detect)")
+    ap.add_argument("--style", default="default",
+                    help="caption template: a name from templates/ or a path to a .json file")
     ap.add_argument("--fonts", default="fonts")
     ap.add_argument("--min-size", type=int, default=720,
                     help="upscale videos whose short side is below this (0 disables)")
     ap.add_argument("--transcript", help="use this transcript JSON instead of transcribing")
     a = ap.parse_args()
+    style = load_style(a.style)  # fail fast on a bad template, before the slow transcription
 
     base = os.path.splitext(a.output)[0]
     if a.transcript:
@@ -158,8 +190,8 @@ def main():
     if (w, h) != (src_w, src_h):
         print(f"upscaling {src_w}x{src_h} -> {w}x{h} so captions stay readable")
     ass_path = base + ".ass"
-    chunks = chunk_words([SimpleNamespace(**x) for x in words], STYLE["words_per_line"])
-    open(ass_path, "w", encoding="utf-8").write(build_ass(chunks, w, h, STYLE))
+    chunks = chunk_words([SimpleNamespace(**x) for x in words], style["words_per_line"])
+    open(ass_path, "w", encoding="utf-8").write(build_ass(chunks, w, h, style))
     render(a.input, ass_path, a.fonts, a.output, size=(w, h) if (w, h) != (src_w, src_h) else None)
     print(f"done: {a.output}")
 
