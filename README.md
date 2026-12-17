@@ -14,8 +14,21 @@ AI video captioning prototype for the SpikeUp Creative team.
 The first run downloads the Whisper model (about 500 MB for `small`).
 Edit `out/clip.json` to fix words, then re-render with `--transcript out/clip.json`.
 
+## Backend API
+The web editor talks to a small API that does the same work as `spike.py`. Start it with:
+
+    python -m uvicorn backend.app.main:app --port 8000
+
+Then open http://localhost:8000/docs to see and try every endpoint. Uploaded videos, transcripts
+and renders are stored in `data/` (gitignored). Typical flow:
+
+1. `POST /videos` (upload) → `POST /videos/{id}/transcribe` → poll `GET /videos/{id}` until done
+2. `GET` / `PUT /videos/{id}/transcript` to show and fix words
+3. `GET /videos/{id}/ass?style=default` for the live preview (drawn with JASSUB, fonts from `GET /fonts`)
+4. `POST /videos/{id}/render` → poll `GET /videos/{id}` → `GET /videos/{id}/download`
+
 ## Caption styles
-Caption styles are JSON templates in `templates/`. Pick one with `--style <name>` (default: `default`),
+Caption styles are JSON templates in `backend/app/templates/`. Pick one with `--style <name>` (default: `default`),
 or pass a path to your own file: `--style my_style.json`. Every template needs all of these keys:
 
 | Key | Meaning |

@@ -23,3 +23,6 @@ dist/
 # env
 .env
 .DS_Store
+
+# backend storage: uploaded videos, transcripts, renders
+data/
