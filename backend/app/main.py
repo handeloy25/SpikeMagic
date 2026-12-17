@@ -25,9 +25,17 @@ VIDEO_EXTS = (".mp4", ".mov", ".m4v", ".mkv", ".webm")
 FONT_EXTS = (".ttf", ".otf")
 BUSY = ("queued", "running")
 
+# Websites allowed to call this API from the browser, besides any localhost page (the UI dev server).
+# Only list our own UI: any page listed here can upload, read and delete videos while the API runs.
+# Add more without editing code: SPIKEMAGIC_ALLOWED_ORIGINS="https://a.example,https://b.example"
+UI_ORIGINS = ["https://spike-caption-studio.lovable.app"] + [o.strip().rstrip("/") for o in os.environ.get("SPIKEMAGIC_ALLOWED_ORIGINS", "").split(",")
+                   if o.strip()]
+
 app = FastAPI(title="SpikeMagic API", version="0.1")
-app.add_middleware(  # the UI dev server runs on another localhost port, e.g. Vite's 5173 or 8080
-    CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+app.add_middleware(
+    CORSMiddleware, allow_origins=UI_ORIGINS, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    # A public website calling localhost needs Chrome's private-network opt-in on the preflight.
+    allow_private_network=True,
     allow_methods=["*"], allow_headers=["*"], expose_headers=["Content-Disposition"])
 
 _meta_lock = threading.Lock()      # meta.json read-modify-write
