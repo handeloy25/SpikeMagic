@@ -3,6 +3,7 @@
 Usage:
   python spike.py samples/clip.mov out/clip.mp4                  # transcribe + render
   python spike.py samples/clip.mov out/clip.mp4 --model medium   # bigger model, more accurate
+  python spike.py samples/clip.mov out/clip.mp4 --language en    # skip language auto-detection
   python spike.py samples/clip.mov out/clip.mp4 --transcript out/clip.json  # re-render from an edited transcript
 """
 import argparse, json, os, subprocess
@@ -41,12 +42,27 @@ def video_size(path):
     return (h, w) if rot in (90, 270) else (w, h)  # phone MOVs are often stored rotated
 
 
-def transcribe(path, model_name, device):
+def merge_split_words(words):
+    """Whisper splits "speech-to-speech" into "speech", "-to", "-speech" (and "Spree.com" into "Spree", ".com");
+    glue the pieces back together."""
+    out = []
+    for w in words:
+        if out and (w["word"].startswith(("-", ".")) or out[-1]["word"].endswith("-")):
+            prev = out[-1]
+            prev.update(word=prev["word"] + w["word"], end=w["end"],
+                        probability=min(prev["probability"], w["probability"]))
+        else:
+            out.append(dict(w))
+    return out
+
+
+def transcribe(path, model_name, device, language=None):
     from faster_whisper import WhisperModel  # imported here so re-rendering doesn't need it
     model = WhisperModel(model_name, device=device, compute_type="float16" if device == "cuda" else "int8")
-    segments, info = model.transcribe(path, word_timestamps=True, vad_filter=True)
+    segments, info = model.transcribe(path, language=language, word_timestamps=True, vad_filter=True)
     words = [dict(word=w.word.strip(), start=w.start, end=w.end, probability=w.probability)
              for s in segments for w in s.words if w.word.strip()]
+    words = merge_split_words(words)
     print(f"language={info.language} ({info.language_probability:.0%}) words={len(words)}")
     return words
 
@@ -121,6 +137,7 @@ def main():
     ap.add_argument("output")
     ap.add_argument("--model", default="small", help="tiny, base, small, medium, large-v3")
     ap.add_argument("--device", default="cpu", help="cpu or cuda")
+    ap.add_argument("--language", help="spoken language code, e.g. en (default: auto-detect)")
     ap.add_argument("--fonts", default="fonts")
     ap.add_argument("--min-size", type=int, default=720,
                     help="upscale videos whose short side is below this (0 disables)")
@@ -129,9 +146,9 @@ def main():
 
     base = os.path.splitext(a.output)[0]
     if a.transcript:
-        words = json.load(open(a.transcript, encoding="utf-8"))
+        words = merge_split_words(json.load(open(a.transcript, encoding="utf-8")))
     else:
-        words = transcribe(a.input, a.model, a.device)
+        words = transcribe(a.input, a.model, a.device, a.language)
         os.makedirs(os.path.dirname(os.path.abspath(base)), exist_ok=True)
         json.dump(words, open(base + ".json", "w", encoding="utf-8"), indent=1, ensure_ascii=False)
         print(f"transcript saved to {base}.json (edit it, then re-render with --transcript)")
