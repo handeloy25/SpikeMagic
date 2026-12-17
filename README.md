@@ -27,6 +27,9 @@ and renders are stored in `data/` (gitignored). Typical flow:
 3. `GET /videos/{id}/ass?style=default` for the live preview (drawn with JASSUB, fonts from `GET /fonts`)
 4. `POST /videos/{id}/render` → poll `GET /videos/{id}` → `GET /videos/{id}/download`
 
+The editor UI lives in its own repo, `spikemagic-studio` (built with Lovable); its README explains
+how to run it against this API.
+
 ## Caption styles
 Caption styles are JSON templates in `backend/app/templates/`. Pick one with `--style <name>` (default: `default`),
 or pass a path to your own file: `--style my_style.json`. Every template needs all of these keys:

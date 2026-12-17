@@ -6,7 +6,9 @@ ClickUp parent task: "SpikeMagic – AI Video Captioning Tool (Submagic Alternat
 - spike.py: command-line tool (transcribe -> ASS captions -> FFmpeg burn-in), a thin wrapper around
   backend/app/captions.py, which the API uses too. Keep caption logic there so CLI, preview and export match.
 - backend/: Python 3.12, FastAPI, faster-whisper (word_timestamps=True, vad_filter=True), FFmpeg + libass
-- frontend/ (later): React + TypeScript (Vite)
+- Frontend: separate repo github.com/handeloy25/spikemagic-studio (local: ../spikemagic-studio), built in
+  Lovable (React + TypeScript, TanStack Start, Vite) and synced both ways: pushing to its main updates Lovable.
+  Its README lists rules Lovable manages; never rewrite its pushed history.
 - Captions are rendered as ASS subtitles and burned in with FFmpeg. The editor preview must use the same
   ASS (JASSUB) so the preview matches the export.
 
